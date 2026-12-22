@@ -452,10 +452,41 @@ extension ICalendarTimeZone {
         self.init(component: ICalendarComponent(name: "VTIMEZONE", properties: [ICalendarProperty(name: "TZID", value: id)], components: observances))
     }
 
+    /// The zone's most recent rule: its offsets in seconds, and when daylight saving time starts and ends each year.
+    ///
+    /// `daylight` is nil if the zone doesn't have daylight saving time, or its last rule for it has ended. The whole value is nil
+    /// if the zone changes on something other than a day of the week counted in a month.
+    public var yearlyRule: (standardOffset: Int, daylight: (offset: Int, start: YearlyChange, end: YearlyChange)?)? {
+        func latest(isDaylight: Bool) -> Observance? {
+            return observances.filter { $0.isDaylight == isDaylight }.max { $0.start.wallClockSeconds < $1.start.wallClockSeconds }
+        }
+        guard let standard = latest(isDaylight: false) else {
+            return nil
+        }
+        guard let daylight = latest(isDaylight: true), daylight.rule?.until == nil, daylight.rule?.count == nil else {
+            return (standard.offsetTo, nil)
+        }
+        guard let start = daylight.yearlyChange, let end = standard.yearlyChange else {
+            return nil
+        }
+        return (standard.offsetTo, (daylight.offsetTo, start, end))
+    }
+
     /// An offset as RFC 5545 writes it, such as "+0100". Seconds are written only if there are any.
     private static func text(offset: Int) -> String {
         let seconds = abs(offset)
         let text = String(format: "%@%02d%02d", offset < 0 ? "-" : "+", seconds / 3_600, seconds / 60 % 60)
         return seconds % 60 == 0 ? text : text + String(format: "%02d", seconds % 60)
+    }
+}
+
+private extension ICalendarTimeZone.Observance {
+    var yearlyChange: ICalendarTimeZone.YearlyChange? {
+        guard let rule, rule.frequency == .yearly, rule.interval == 1, rule.until == nil, rule.count == nil,
+              rule.byMonth.count == 1, rule.byDay.count == 1, let ordinal = rule.byDay[0].ordinal,
+              rule.byMonthDay.isEmpty, rule.byYearDay.isEmpty, rule.byWeekNumber.isEmpty, rule.bySetPosition.isEmpty else {
+            return nil
+        }
+        return .init(month: rule.byMonth[0], ordinal: ordinal, weekday: rule.byDay[0].weekday, hour: start.hour, minute: start.minute)
     }
 }

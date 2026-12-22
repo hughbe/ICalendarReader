@@ -70,7 +70,7 @@ let event = ICalendarComponent(name: "VEVENT", properties: [
 let data = ICalendar(productID: "-//Example//Example App//EN", components: [event]).data()
 ```
 
-`ICalendarTimeZone(id:standardOffset:daylight:)` makes a `VTIMEZONE` from a zone's offset and its daylight saving rule, which is how Windows describes a time zone. The writer folds lines at 75 bytes and doesn't check that a component has the properties RFC 5545 requires.
+`ICalendarTimeZone(id:standardOffset:daylight:)` makes a `VTIMEZONE` from a zone's offset and its daylight saving rule, which is how Windows describes a time zone. `yearlyRule` gives the same values for a zone that was read. The writer folds lines at 75 bytes and doesn't check that a component has the properties RFC 5545 requires.
 
 ### Damaged data
 

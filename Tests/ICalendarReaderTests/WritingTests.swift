@@ -18,6 +18,55 @@ final class WritingTests: XCTestCase {
         }
     }
 
+    func testYearlyRule() throws {
+        let start = ICalendarTimeZone.YearlyChange(month: 3, ordinal: 2, weekday: .sunday, hour: 2)
+        let end = ICalendarTimeZone.YearlyChange(month: 11, ordinal: 1, weekday: .sunday, hour: 2)
+        let denver = try XCTUnwrap(ICalendarTimeZone(id: "Denver", standardOffset: -25_200, daylight: (-21_600, start, end)).yearlyRule)
+        XCTAssertEqual(denver.standardOffset, -25_200)
+        XCTAssertEqual(denver.daylight?.offset, -21_600)
+        XCTAssertEqual(denver.daylight?.start, start)
+        XCTAssertEqual(denver.daylight?.end, end)
+
+        let tokyo = try XCTUnwrap(ICalendarTimeZone(id: "Tokyo", standardOffset: 32_400).yearlyRule)
+        XCTAssertEqual(tokyo.standardOffset, 32_400)
+        XCTAssertNil(tokyo.daylight)
+
+        // The rule that applied from 2007 is used in place of the one before it, and a rule that has ended isn't used.
+        func zone(_ daylightRule: String) throws -> ICalendarTimeZone {
+            let text = """
+                BEGIN:VCALENDAR
+                BEGIN:VTIMEZONE
+                TZID:Z
+                BEGIN:STANDARD
+                DTSTART:20071104T020000
+                TZOFFSETFROM:-0600
+                TZOFFSETTO:-0700
+                RRULE:FREQ=YEARLY;INTERVAL=1;BYSECOND=0;BYMINUTE=0;BYHOUR=2;BYDAY=1SU;BYMONTH=11
+                END:STANDARD
+                BEGIN:STANDARD
+                DTSTART:19671029T020000
+                TZOFFSETFROM:-0600
+                TZOFFSETTO:-0700
+                RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10;UNTIL=20061029T080000Z
+                END:STANDARD
+                BEGIN:DAYLIGHT
+                DTSTART:20070311T020000
+                TZOFFSETFROM:-0700
+                TZOFFSETTO:-0600
+                RRULE:FREQ=YEARLY;\(daylightRule)
+                END:DAYLIGHT
+                END:VTIMEZONE
+                END:VCALENDAR
+                """
+            let component = try ICalendar(string: text).component
+            return ICalendarTimeZone(component: try XCTUnwrap(component.components.first { $0.name == "VTIMEZONE" }))
+        }
+        XCTAssertEqual(try zone("BYDAY=2SU;BYMONTH=3").yearlyRule?.daylight?.end, end)
+        let ended = try XCTUnwrap(zone("BYDAY=2SU;BYMONTH=3;UNTIL=20150308T090000Z").yearlyRule)
+        XCTAssertNil(ended.daylight)
+        XCTAssertNil(try zone("BYMONTHDAY=8;BYMONTH=3").yearlyRule)
+    }
+
     func testEventIsReadBack() throws {
         let london = ICalendarTimeZone(id: "GMT Standard Time", standardOffset: 0,
                                        daylight: (3_600, start: .init(month: 3, ordinal: -1, weekday: .sunday, hour: 1),
