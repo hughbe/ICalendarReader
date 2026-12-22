@@ -1,6 +1,6 @@
 # ``ICalendarReader``
 
-Read iCalendar data: .ics files and the meeting requests sent by email.
+Read and write iCalendar data: .ics files and the meeting requests sent by email.
 
 ## Overview
 
@@ -14,6 +14,8 @@ for event in calendar.events {
 ```
 
 Times with a `TZID` are read with the calendar's own `VTIMEZONE` definitions, so the Windows zone names that Outlook writes work.
+
+``ICalendar/data()`` writes a calendar, either one that was read or one made with ``ICalendar/init(productID:method:components:)``.
 
 ## Topics
 
