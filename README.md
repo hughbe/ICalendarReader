@@ -1,6 +1,6 @@
 # ICalendarReader
 
-A Swift reader for iCalendar data ([RFC 5545](https://www.rfc-editor.org/rfc/rfc5545)): .ics files, and the `text/calendar` parts of meeting requests, updates, replies and cancellations sent by email.
+A Swift reader and writer for iCalendar data ([RFC 5545](https://www.rfc-editor.org/rfc/rfc5545)): .ics files, and the `text/calendar` parts of meeting requests, updates, replies and cancellations sent by email.
 
 It reads every component and property as written, and gives typed values for the parts of events, to-dos, reminders and time zones that a mail or calendar program shows. It has no dependencies apart from Foundation and builds on Apple platforms and Linux.
 
@@ -55,6 +55,23 @@ event.component.properties(named: "ATTENDEE").map { $0.parameter("CN") }
 - A `TZID` the calendar doesn't define is looked up in the system's time zones.
 - A floating time, and a date with no time, use the time zone passed in, which is the current one by default.
 
+### Writing
+
+`ICalendar.data()` writes a calendar as an .ics file. It writes every component and property, so a calendar that was read can be changed and written back. `ICalendarProperty` has initialisers for text, dates, durations, recurrence rules and people, which do the escaping and add the parameters each needs:
+
+```swift
+let event = ICalendarComponent(name: "VEVENT", properties: [
+    ICalendarProperty(name: "UID", text: UUID().uuidString),
+    ICalendarProperty(name: "DTSTAMP", dateTime: ICalendarDateTime(utc: .now)),
+    ICalendarProperty(name: "DTSTART", dateTime: ICalendarDateTime(utc: start)),
+    ICalendarProperty(name: "SUMMARY", text: "Quarterly review"),
+    ICalendarProperty(name: "ATTENDEE", calendarUser: ICalendarUser(email: "bob@example.com", name: "Bob Jones")),
+])
+let data = ICalendar(productID: "-//Example//Example App//EN", components: [event]).data()
+```
+
+`ICalendarTimeZone(id:standardOffset:daylight:)` makes a `VTIMEZONE` from a zone's offset and its daylight saving rule, which is how Windows describes a time zone. `yearlyRule` gives the same values for a zone that was read. The writer folds lines at 75 bytes and doesn't check that a component has the properties RFC 5545 requires.
+
 ### Damaged data
 
 The reader reads what it can. Lines may end with CRLF or LF alone, and a byte order mark is skipped. Data that isn't valid UTF-8 is read as ISO Latin-1. A component with no `END:` line is ended where its parent ends, lines that aren't properties are skipped, and text or components outside a `VCALENDAR` are skipped. Each of these is recorded in `issues`. Only data with no `BEGIN:VCALENDAR` line throws.
@@ -70,5 +87,4 @@ ICALENDAR_BENCHMARK=1 swift test -c release --filter BenchmarkTests
 ## What it doesn't do
 
 - It doesn't expand recurrence rules into a list of occurrences. `ICalendarRecurrenceRule` gives the rule's parts.
-- It doesn't write iCalendar data.
-- It doesn't read vCards (`BEGIN:VCARD`). On Apple platforms, the Contacts framework's `CNContactVCardSerialization` reads them.
+- It doesn't read vCards (`BEGIN:VCARD`). [VCardReader](https://github.com/hughbe/VCardReader) reads and writes them.
