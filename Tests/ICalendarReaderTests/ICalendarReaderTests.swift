@@ -276,7 +276,8 @@ final class ICalendarReaderTests: XCTestCase {
         data += Data("BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Caf\u{E9}\nEND:VEVENT\nEND:VCALENDAR\n".utf8)
         XCTAssertEqual(try ICalendar(data: data).events.first?.summary, "Caf\u{E9}")
 
-        let latin1 = try XCTUnwrap("BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Caf\u{E9}\nEND:VEVENT\nEND:VCALENDAR\n".data(using: .isoLatin1))
+        // Not made with data(using: .isoLatin1), which returns nil on Linux with Swift 6.0.
+        let latin1 = Data("BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:Caf\u{E9}\nEND:VEVENT\nEND:VCALENDAR\n".unicodeScalars.map { UInt8($0.value) })
         XCTAssertEqual(try ICalendar(data: latin1).events.first?.summary, "Caf\u{E9}")
     }
 
